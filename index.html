@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ship Tracker</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b2a5b"><link rel="icon" href="icon.svg"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eaf2ff;--sea:#dcebff;--land:#2f7be5;--ink:#0b2a5b;--mut:#5b7099;--card:#ffffff;--acc:#1e6fff;--ship:#0b2a5b;--sel:#ff8a1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#06142e;--sea:#0a2147;--land:#3d8bff;--ink:#e8f0ff;--mut:#8ea6d4;--card:#0f2a57;--acc:#5aa2ff;--ship:#ffffff;--sel:#ffa94d}}
+:root[data-theme="dark"]{--bg:#06142e;--sea:#0a2147;--land:#3d8bff;--ink:#e8f0ff;--mut:#8ea6d4;--card:#0f2a57;--acc:#5aa2ff;--ship:#ffffff;--sel:#ffa94d}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans Myanmar",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#app{position:relative;height:100%}
+canvas{position:absolute;inset:0;width:100%;height:100%;background:var(--sea);touch-action:none;display:block}
+#top{position:absolute;left:0;right:0;top:0;padding:12px 12px 0;pointer-events:none}
+.bar{display:flex;align-items:center;gap:8px;pointer-events:auto}
+h1{font-size:17px;margin:0;font-weight:600;background:var(--card);padding:8px 14px;border-radius:14px;box-shadow:0 2px 10px rgba(11,42,91,.15)}
+.demo{font-size:11px;color:var(--mut);background:var(--card);padding:6px 10px;border-radius:12px}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;pointer-events:auto;scrollbar-width:none}
+.chip{flex:none;border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:8px 13px;border-radius:20px;box-shadow:0 2px 8px rgba(11,42,91,.15);cursor:pointer}
+.chip.on{background:var(--acc);color:#fff}
+#zoom{position:absolute;right:12px;top:50%;display:flex;flex-direction:column;gap:8px}
+#zoom button{width:40px;height:40px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font-size:22px;box-shadow:0 2px 8px rgba(11,42,91,.2);cursor:pointer}
+#card{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);border-radius:22px;padding:16px;box-shadow:0 8px 30px rgba(11,42,91,.25);max-width:520px;margin:0 auto}
+#card h2{margin:0 0 2px;font-size:20px}
+#route{font-size:13px;color:var(--mut);margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cell{background:var(--bg);border-radius:14px;padding:10px 12px}
+.cell small{display:block;font-size:11px;color:var(--mut);margin-bottom:2px}
+.cell b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.cell em{font-style:normal;font-size:11px;color:var(--mut);display:block}
+.ib{border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:8px 12px;border-radius:14px;box-shadow:0 2px 10px rgba(11,42,91,.15);cursor:pointer;position:relative}
+.ib.on{background:var(--acc);color:#fff}
+.dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--sel);display:none}
+#q{width:100%;margin-top:10px;border:0;border-radius:14px;padding:10px 14px;font:inherit;font-size:14px;background:var(--card);color:var(--ink);box-shadow:0 2px 10px rgba(11,42,91,.15);pointer-events:auto;outline:none}
+.hd{display:flex;align-items:center;gap:8px}
+.hd h2{flex:1}
+.hd button{border:0;background:var(--bg);color:var(--ink);width:38px;height:38px;border-radius:12px;font-size:18px;cursor:pointer}
+#card.min .grid,#card.min #route{display:none}
+#msg{position:absolute;left:50%;top:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:14px;font-size:13px;display:none;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="c"></canvas>
+<div id="top">
+<div class="bar"><h1>🚢 Ship Tracker</h1><span class="demo" id="ver">Demo</span><span style="flex:1"></span><button class="ib" id="sv">★</button><button class="ib" id="up">⟳ Update<i class="dot" id="dot"></i></button></div>
+<input id="q" type="search" placeholder="သင်္ဘောနာမည် / port ရှာရန်…" autocomplete="off">
+<div id="chips"></div>
+</div>
+<div id="msg"></div>
+<div id="zoom"><button id="zi" aria-label="zoom in">+</button><button id="zo" aria-label="zoom out">−</button></div>
+<div id="card"></div>
+</div>
+<script>
+const LAND=[
+[[-168,66],[-140,70],[-95,72],[-80,68],[-62,58],[-55,50],[-67,44],[-76,35],[-81,26],[-97,26],[-97,18],[-88,16],[-83,10],[-78,8],[-86,12],[-105,20],[-117,32],[-124,40],[-124,48],[-135,58],[-150,60],[-165,60]],
+[[-78,8],[-62,10],[-50,0],[-35,-6],[-40,-22],[-58,-38],[-66,-55],[-74,-50],[-72,-30],[-80,-5]],
+[[-17,21],[-10,35],[10,37],[32,31],[43,12],[51,12],[40,-5],[40,-15],[33,-27],[20,-35],[12,-18],[9,4],[-8,4],[-17,14]],
+[[-10,36],[-9,43],[-2,48],[5,52],[8,58],[5,62],[15,69],[30,71],[60,70],[100,78],[140,72],[180,68],[180,62],[160,58],[142,52],[135,43],[127,38],[122,40],[121,31],[110,20],[106,10],[100,13],[104,1],[98,8],[94,17],[88,22],[80,15],[77,8],[72,20],[67,25],[57,26],[50,30],[48,30],[44,36],[36,36],[27,37],[26,41],[22,37],[20,40],[14,45],[18,40],[12,42],[8,44],[3,43],[-2,37]],
+[[35,30],[43,13],[53,16],[59,22],[56,26],[50,28],[44,31]],
+[[114,-22],[122,-18],[131,-12],[137,-12],[142,-11],[146,-19],[153,-27],[150,-37],[140,-38],[131,-31],[115,-34]],
+[[95,5],[98,4],[106,-5],[102,-4]],
+[[109,1],[117,7],[119,1],[116,-4],[110,-3]],
+[[130,32],[135,34],[140,36],[142,42],[140,40],[135,35]],
+[[-55,60],[-45,60],[-20,70],[-20,82],[-60,82],[-70,77]],
+[[-5,50],[1,51],[-2,57],[-5,58]],
+[[44,-25],[50,-15],[47,-13],[43,-22]]
+];
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+const STEP=1.5,dots=[];
+for(let lo=-180;lo<=180;lo+=STEP)for(let la=-70;la<=84;la+=STEP){for(const p of LAND){if(inPoly(lo,la,p)){dots.push([lo,la]);break}}}
+
+const PORTS={
+Singapore:{tz:"Asia/Singapore",n:"Singapore"},LosAngeles:{tz:"America/Los_Angeles",n:"Los Angeles"},
+Colombo:{tz:"Asia/Colombo",n:"Colombo"},Mumbai:{tz:"Asia/Kolkata",n:"Mumbai"},
+Rotterdam:{tz:"Europe/Amsterdam",n:"Rotterdam"}
+};
+// unwrapped longitudes (>180 allowed) for Pacific crossing
+const SHIPS=[
+{name:"MV Ayeyar Star",from:"Yangon",to:"Singapore",speed:14.2,p0:.15,rate:.0040,r:[[96.2,16.7],[96,14],[97.5,8],[100,5],[103.8,1.2]]},
+{name:"Pacific Voyager",from:"Shanghai",to:"LosAngeles",speed:18.5,p0:.45,rate:.0030,r:[[121.8,31],[135,33],[160,40],[190,45],[220,38],[241.7,33.7]]},
+{name:"Nordic Carrier",from:"Rotterdam",to:"Colombo",speed:16.8,p0:.35,rate:.0028,r:[[4.1,52],[-3,49.5],[-9.5,43.5],[-9.5,37],[-6,35.9],[10,37.5],[25,34.5],[32.3,31.3],[33,28],[38,20],[43.3,12.7],[52,13],[65,10],[79.8,6.9]]},
+{name:"Southern Cross",from:"Sydney",to:"Singapore",speed:15.1,p0:.1,rate:.0035,r:[[151.3,-33.9],[154,-28],[150,-15],[143,-10.5],[135,-9],[125,-8],[115,-8.8],[104,-6],[104,-1],[103.8,1.2]]},
+{name:"Atlantic Pearl",from:"New York",to:"Rotterdam",speed:19.3,p0:.6,rate:.0032,r:[[-74,40.5],[-60,42],[-40,46],[-20,49],[-8,50],[1,51.5],[4.1,52]]},
+{name:"Gulf Trader",from:"Dubai",to:"Mumbai",speed:13.4,p0:.3,rate:.0045,r:[[55,25.2],[58,24],[66,21],[72.8,18.9]]}
+];
+const rad=Math.PI/180;
+function hav(a,b){const dl=(b[0]-a[0])*rad,dp=(b[1]-a[1])*rad,x=Math.sin(dp/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dl/2)**2;return 3440.065*2*Math.asin(Math.sqrt(x))}
+for(const s of SHIPS){s.seg=[];s.len=0;for(let i=1;i<s.r.length;i++){const d=hav(s.r[i-1],s.r[i]);s.seg.push(d);s.len+=d}}
+const T0=Date.now();
+function state(s){
+const t=(Date.now()-T0)/1000;let p=(s.p0+t*s.rate)%1;
+let d=p*s.len,i=0;while(i<s.seg.length-1&&d>s.seg[i]){d-=s.seg[i];i++}
+const f=Math.min(1,d/s.seg[i]),a=s.r[i],b=s.r[i+1];
+let lon=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f;
+const hdg=(Math.atan2((b[0]-a[0])*Math.cos(lat*rad),b[1]-a[1])/rad+360)%360;
+if(lon>180)lon-=360;
+return{lon,lat,hdg,left:s.len*(1-p),p};
+}
+const pn=k=>PORTS[k]?PORTS[k].n:k;
+function fmt(tz,dateObj){return new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false,timeZone:tz}).format(dateObj)}
+const SELFTZ={"Yangon":"Asia/Yangon","Shanghai":"Asia/Shanghai","Sydney":"Australia/Sydney","New York":"America/New_York","Dubai":"Asia/Dubai","Rotterdam":"Europe/Amsterdam"};
+
+const cv=document.getElementById("c"),ctx=cv.getContext("2d");
+let W=0,H=0,dpr=1,sc=2.2,cLon=85,cLat=18,sel=0;
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function resize(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;if(!resize.done){sc=Math.max(2,W/180);resize.done=1}draw()}
+const X=lo=>W/2+(lo-cLon)*sc,Y=la=>H/2-(la-cLat)*sc;
+function draw(){
+ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ctx.strokeStyle=css("--mut");ctx.globalAlpha=.18;ctx.lineWidth=1;ctx.beginPath();
+for(let lo=-180;lo<=180;lo+=30){ctx.moveTo(X(lo),0);ctx.lineTo(X(lo),H)}
+for(let la=-60;la<=80;la+=30){ctx.moveTo(0,Y(la));ctx.lineTo(W,Y(la))}
+ctx.stroke();ctx.globalAlpha=1;
+ctx.fillStyle=css("--land");const r=Math.max(.7,sc*STEP*.36);
+for(const d of dots){const x=X(d[0]),y=Y(d[1]);if(x<-4||x>W+4||y<-4||y>H+4)continue;ctx.globalAlpha=.85;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+ctx.globalAlpha=1;
+// ports
+ctx.font="11px system-ui,sans-serif";
+SHIPS.forEach((s,i)=>{
+const st=state(s),x=X(st.lon),y=Y(st.lat);s._x=x;s._y=y;
+// route trail
+if(i===sel){ctx.strokeStyle=css("--sel");ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();s.r.forEach((q,k)=>{let lo=q[0];if(lo>180)lo-=360;const px=X(lo),py=Y(q[1]);k?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke();ctx.setLineDash([])}
+});
+SHIPS.forEach((s,i)=>{
+const st=state(s),x=s._x,y=s._y,on=i===sel;
+if(on){ctx.fillStyle=css("--sel");ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(x,y,18+3*Math.sin(Date.now()/300),0,7);ctx.fill();ctx.globalAlpha=1}
+ctx.save();ctx.translate(x,y);ctx.rotate(st.hdg*rad);
+ctx.fillStyle=on?css("--sel"):css("--ship");ctx.strokeStyle=css("--bg");ctx.lineWidth=2;
+ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,9);ctx.lineTo(0,5);ctx.lineTo(-7,9);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
+});
+}
+function pick(i){sel=i;const st=state(SHIPS[i]);cLon=st.lon;cLat=st.lat;sc=Math.max(sc,5);chips();info();draw()}
+let query="",onlySaved=false;
+function getSaved(){try{return JSON.parse(localStorage.getItem("savedShips")||"[]")}catch(e){return[]}}
+function isSaved(n){return getSaved().includes(n)}
+function toggleSave(){const n=SHIPS[sel].name;let a=getSaved();a=a.includes(n)?a.filter(x=>x!==n):a.concat(n);try{localStorage.setItem("savedShips",JSON.stringify(a))}catch(e){}msg(a.includes(n)?"Save လုပ်ပြီး ★":"Save ဖြုတ်ပြီး");chips();info()}
+function msg(t,ms){const m=document.getElementById("msg");m.textContent=t;m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",ms||2200)}
+function chips(){const el=document.getElementById("chips");el.innerHTML="";const q=query.trim().toLowerCase();let n=0;
+SHIPS.forEach((s,i)=>{if(onlySaved&&!isSaved(s.name))return;if(q&&!(s.name+" "+s.from+" "+pn(s.to)).toLowerCase().includes(q))return;n++;const b=document.createElement("button");b.className="chip"+(i===sel?" on":"");b.textContent=(isSaved(s.name)?"★ ":"")+s.name;b.onclick=()=>pick(i);el.appendChild(b)});
+if(!n){const b=document.createElement("span");b.className="demo";b.textContent=onlySaved&&!q?"Save လုပ်ထားတာ မရှိသေးပါ":"မတွေ့ပါ";el.appendChild(b)}
+else if(q){const f=[...el.querySelectorAll(".chip")][0];if(f&&n===1&&!chips.once){}}}
+function info(){
+const s=SHIPS[sel],st=state(s),now=new Date();
+const off=Math.round(st.lon/15*2)/2,shipT=new Date(now.getTime()+off*3600000);
+const sign=off>=0?"+":"−",oh=Math.abs(off);
+const dt=PORTS[s.to];
+const jit=(Math.sin(Date.now()/4000+sel)*0.4).toFixed(1);
+const eta=st.left/s.speed;
+document.getElementById("card").innerHTML=
+`<div class="hd"><h2>${s.name}</h2><button onclick="toggleSave()" aria-label="save">${isSaved(s.name)?"★":"☆"}</button><button onclick="document.getElementById('card').classList.toggle('min')" aria-label="min">⌄</button></div><div id="route">${s.from} → ${pn(s.to)}</div>
+<div class="grid">
+<div class="cell"><small>အမြန်နှုန်း</small><b>${(s.speed+parseFloat(jit)).toFixed(1)} knots</b></div>
+<div class="cell"><small>ဦးတည်ရာ</small><b>${pn(s.to)}</b></div>
+<div class="cell"><small>သင်္ဘောရှိရာ အချိန်</small><b>${fmt("UTC",shipT)}</b><em>UTC${sign}${oh}</em></div>
+<div class="cell"><small>${pn(s.to)} အချိန်</small><b>${fmt(dt.tz,now)}</b><em>ကျန်ခရီး ${Math.round(st.left).toLocaleString()} nm · ~${Math.round(eta/24)} ရက်</em></div>
+</div>`;
+}
+// interaction
+let drag=null,moved=0;
+cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);cLon=Math.max(-180,Math.min(180,cLon-dx/sc));cLat=Math.max(-70,Math.min(80,cLat+dy/sc));drag={x:e.clientX,y:e.clientY};draw()});
+cv.addEventListener("pointerup",e=>{if(moved<6){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=-1,bd=900;SHIPS.forEach((s,i)=>{const d=(s._x-x)**2+(s._y-y)**2;if(d<bd){bd=d;best=i}});if(best>=0){sel=best;chips();info();draw()}}drag=null});
+cv.addEventListener("wheel",e=>{e.preventDefault();sc=Math.max(1.5,Math.min(14,sc*(e.deltaY<0?1.15:.87)));draw()},{passive:false});
+document.getElementById("zi").onclick=()=>{sc=Math.min(14,sc*1.4);draw()};
+document.getElementById("zo").onclick=()=>{sc=Math.max(1.5,sc/1.4);draw()};
+window.addEventListener("resize",resize);
+const APP_VERSION="1.0.0";
+document.getElementById("ver").textContent="v"+APP_VERSION;
+document.getElementById("q").addEventListener("input",e=>{query=e.target.value;chips();const q=query.trim().toLowerCase();if(q){const i=SHIPS.findIndex(s=>(s.name+" "+s.from+" "+pn(s.to)).toLowerCase().includes(q));if(i>=0){sel=i;const st=state(SHIPS[i]);cLon=st.lon;cLat=st.lat;sc=Math.max(sc,4);chips();info();draw()}}});
+document.getElementById("sv").onclick=function(){onlySaved=!onlySaved;this.classList.toggle("on",onlySaved);chips()};
+async function checkUpdate(manual){
+try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const v=await r.json();
+const nw=String(v.version)!==APP_VERSION;document.getElementById("dot").style.display=nw?"block":"none";
+if(nw){if(manual||confirm("Update အသစ် v"+v.version+" ရှိပါပြီ"+(v.notes?"\n"+v.notes:"")+"\nအခုပဲ update လုပ်မလား?"))await doUpdate()}
+else if(manual)msg("နောက်ဆုံးဗားရှင်း ဖြစ်ပါတယ် ✓")}
+catch(e){if(manual)msg("Update စစ်လို့မရပါ (internet / GitHub Pages စစ်ပါ)",3500)}}
+async function doUpdate(){msg("Update လုပ်နေပါတယ်…",4000);try{if("serviceWorker"in navigator){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}if(window.caches){for(const k of await caches.keys())await caches.delete(k)}}catch(e){}location.reload()}
+document.getElementById("up").onclick=()=>checkUpdate(true);
+try{if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+setTimeout(()=>checkUpdate(false),1500);
+chips();resize();info();
+setInterval(()=>{draw();info()},1000);
+setInterval(draw,120);
+</script>
+</body>
+</html>
