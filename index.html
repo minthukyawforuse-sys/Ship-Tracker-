@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="my" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ship Tracker</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b2a5b">
+<link rel="icon" href="icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f7fc; --sea:#e8f0fb; --land:#7aa7e8; --ink:#0b2a5b; --mut:#6b7fa6;
+  --card:#ffffff; --acc:#1e6fff; --ship:#0b2a5b; --sel:#ff8a1f; --line:#c9d8ee;
+  --neon:#22d3ee; --grid:#c9d8ee;
+}
+[data-theme="dark"]{
+  --bg:#050d1f; --sea:#081a38; --land:#2f6fd0; --ink:#e8f0ff; --mut:#8ea6d4;
+  --card:#0d2247; --acc:#5aa2ff; --ship:#ffffff; --sel:#ffa94d; --line:#1c3a6e;
+  --neon:#22d3ee; --grid:#1c3a6e;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans Myanmar",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;transition:background .35s,color .35s}
+#app{position:relative;height:100%}
+canvas{position:absolute;inset:0;width:100%;height:100%;background:var(--sea);touch-action:none;display:block;transition:background .35s}
+#top{position:absolute;left:0;right:0;top:0;padding:12px 12px 0;pointer-events:none}
+.bar{display:flex;align-items:center;gap:8px;pointer-events:auto}
+h1{font-size:16px;margin:0;font-weight:600;background:var(--card);padding:8px 14px;border-radius:14px;box-shadow:0 2px 10px rgba(11,42,91,.12);white-space:nowrap}
+.demo{font-size:11px;color:var(--mut);background:var(--card);padding:6px 10px;border-radius:12px;white-space:nowrap}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;pointer-events:auto;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:8px 13px;border-radius:20px;cursor:pointer;transition:.2s}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#q{width:100%;margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;font:inherit;font-size:14px;background:var(--card);color:var(--ink);outline:none;pointer-events:auto}
+#zoom{position:absolute;right:12px;top:50%;display:flex;flex-direction:column;gap:8px}
+#zoom button{width:40px;height:40px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:22px;cursor:pointer}
+#card{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 8px 30px rgba(11,42,91,.18);max-width:520px;margin:0 auto;transition:.3s}
+#card h2{margin:0 0 2px;font-size:20px}
+#route{font-size:13px;color:var(--mut);margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cell{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.cell small{display:block;font-size:11px;color:var(--mut);margin-bottom:2px}
+.cell b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.cell em{font-style:normal;font-size:11px;color:var(--mut);display:block}
+.ib{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:8px 12px;border-radius:14px;cursor:pointer;position:relative}
+.ib.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--sel);display:none}
+.hd{display:flex;align-items:center;gap:8px}
+.hd h2{flex:1}
+.hd button{border:1px solid var(--line);background:var(--bg);color:var(--ink);width:38px;height:38px;border-radius:12px;font-size:18px;cursor:pointer}
+#card.min .grid,#card.min #route{display:none}
+#msg{position:absolute;left:50%;top:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:14px;font-size:13px;display:none;max-width:90%;text-align:center;z-index:5}
+#hist{max-height:180px;overflow-y:auto;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.hrow{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.hrow span{color:var(--mut)}
+#gps{margin-top:8px;font-size:12px;color:var(--mut)}
+#gps b{color:var(--ink)}
+#modeRow{display:flex;gap:8px;margin-top:8px;pointer-events:auto}
+.mbtn{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;padding:8px;border-radius:12px;cursor:pointer}
+.mbtn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="c"></canvas>
+<div id="top">
+  <div class="bar">
+    <h1>🚢 Ship Tracker</h1>
+    <span class="demo" id="ver">Demo</span>
+    <span style="flex:1"></span>
+    <button class="ib" id="themeBtn" title="Theme">🌗</button>
+    <button class="ib" id="viewBtn" title="View">🌐</button>
+    <button class="ib" id="focusBtn" title="Focus mode">◎</button>
+    <button class="ib" id="sv">★</button>
+    <button class="ib" id="up">⟳ Update<i class="dot" id="dot"></i></button>
+  </div>
+  <div id="modeRow">
+    <button class="mbtn on" id="mAll">အားလုံး မြင်ရန်</button>
+    <button class="mbtn" id="mOne">ရွေးထားတဲ့ သင်္ဘော တစ်စီးတည်း</button>
+  </div>
+  <input id="q" type="search" placeholder="သင်္ဘောနာမည် / port ရှာရန်…" autocomplete="off">
+  <div id="chips"></div>
+</div>
+<div id="msg"></div>
+<div id="zoom"><button id="zi" aria-label="zoom in">+</button><button id="zo" aria-label="zoom out">−</button></div>
+<div id="card"></div>
+</div>
+<script>
+/* ================= DATA ================= */
+const LAND=[
+[[-168,66],[-140,70],[-95,72],[-80,68],[-62,58],[-55,50],[-67,44],[-76,35],[-81,26],[-97,26],[-97,18],[-88,16],[-83,10],[-78,8],[-86,12],[-105,20],[-117,32],[-124,40],[-124,48],[-135,58],[-150,60],[-165,60]],
+[[-78,8],[-62,10],[-50,0],[-35,-6],[-40,-22],[-58,-38],[-66,-55],[-74,-50],[-72,-30],[-80,-5]],
+[[-17,21],[-10,35],[10,37],[32,31],[43,12],[51,12],[40,-5],[40,-15],[33,-27],[20,-35],[12,-18],[9,4],[-8,4],[-17,14]],
+[[-10,36],[-9,43],[-2,48],[5,52],[8,58],[5,62],[15,69],[30,71],[60,70],[100,78],[140,72],[180,68],[180,62],[160,58],[142,52],[135,43],[127,38],[122,40],[121,31],[110,20],[106,10],[100,13],[104,1],[98,8],[94,17],[88,22],[80,15],[77,8],[72,20],[67,25],[57,26],[50,30],[48,30],[44,36],[36,36],[27,37],[26,41],[22,37],[20,40],[14,45],[18,40],[12,42],[8,44],[3,43],[-2,37]],
+[[35,30],[43,13],[53,16],[59,22],[56,26],[50,28],[44,31]],
+[[114,-22],[122,-18],[131,-12],[137,-12],[142,-11],[146,-19],[153,-27],[150,-37],[140,-38],[131,-31],[115,-34]],
+[[95,5],[98,4],[106,-5],[102,-4]],
+[[109,1],[117,7],[119,1],[116,-4],[110,-3]],
+[[130,32],[135,34],[140,36],[142,42],[140,40],[135,35]],
+[[-55,60],[-45,60],[-20,70],[-20,82],[-60,82],[-70,77]],
+[[-5,50],[1,51],[-2,57],[-5,58]],
+[[44,-25],[50,-15],[47,-13],[43,-22]]
+];
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+const STEP=1.5,dots=[];
+for(let lo=-180;lo<=180;lo+=STEP)for(let la=-70;la<=84;la+=STEP){for(const p of LAND){if(inPoly(lo,la,p)){dots.push([lo,la]);break}}}
+
+const PORTS={
+Singapore:{tz:"Asia/Singapore",n:"Singapore",c:"SG"},LosAngeles:{tz:"America/Los_Angeles",n:"Los Angeles",c:"US"},
+Colombo:{tz:"Asia/Colombo",n:"Colombo",c:"LK"},Mumbai:{tz:"Asia/Kolkata",n:"Mumbai",c:"IN"},
+Rotterdam:{tz:"Europe/Amsterdam",n:"Rotterdam",c:"NL"},Yangon:{tz:"Asia/Yangon",n:"Yangon",c:"MM"},
+Shanghai:{tz:"Asia/Shanghai",n:"Shanghai",c:"CN"},Sydney:{tz:"Australia/Sydney",n:"Sydney",c:"AU"},
+NewYork:{tz:"America/New_York",n:"New York",c:"US"},Dubai:{tz:"Asia/Dubai",n:"Dubai",c:"AE"}
+};
+// type: container | tanker | bulk | cruise
+typeIcon={container:"▣",tanker:"◉",bulk:"▤",cruise:"✦"};
+const SHIPS=[
+{name:"MV Ayeyar Star",from:"Yangon",to:"Singapore",speed:14.2,p0:.15,rate:.0040,type:"container",r:[[96.2,16.7],[96,14],[97.5,8],[100,5],[103.8,1.2]]},
+{name:"Pacific Voyager",from:"Shanghai",to:"LosAngeles",speed:18.5,p0:.45,rate:.0030,type:"container",r:[[121.8,31],[135,33],[160,40],[190,45],[220,38],[241.7,33.7]]},
+{name:"Nordic Carrier",from:"Rotterdam",to:"Colombo",speed:16.8,p0:.35,rate:.0028,type:"tanker",r:[[4.1,52],[-3,49.5],[-9.5,43.5],[-9.5,37],[-6,35.9],[10,37.5],[25,34.5],[32.3,31.3],[33,28],[38,20],[43.3,12.7],[52,13],[65,10],[79.8,6.9]]},
+{name:"Southern Cross",from:"Sydney",to:"Singapore",speed:15.1,p0:.1,rate:.0035,type:"cruise",r:[[151.3,-33.9],[154,-28],[150,-15],[143,-10.5],[135,-9],[125,-8],[115,-8.8],[104,-6],[104,-1],[103.8,1.2]]},
+{name:"Atlantic Pearl",from:"NewYork",to:"Rotterdam",speed:19.3,p0:.6,rate:.0032,type:"bulk",r:[[-74,40.5],[-60,42],[-40,46],[-20,49],[-8,50],[1,51.5],[4.1,52]]},
+{name:"Gulf Trader",from:"Dubai",to:"Mumbai",speed:13.4,p0:.3,rate:.0045,type:"tanker",r:[[55,25.2],[58,24],[66,21],[72.8,18.9]]}
+];
+const rad=Math.PI/180;
+function hav(a,b){const dl=(b[0]-a[0])*rad,dp=(b[1]-a[1])*rad,x=Math.sin(dp/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dl/2)**2;return 3440.065*2*Math.asin(Math.sqrt(x))}
+for(const s of SHIPS){s.seg=[];s.len=0;for(let i=1;i<s.r.length;i++){const d=hav(s.r[i-1],s.r[i]);s.seg.push(d);s.len+=d}}
+const T0=Date.now();
+function state(s){
+  const t=(Date.now()-T0)/1000;let p=(s.p0+t*s.rate)%1;
+  let d=p*s.len,i=0;while(i<s.seg.length-1&&d>s.seg[i]){d-=s.seg[i];i++}
+  const f=Math.min(1,d/s.seg[i]),a=s.r[i],b=s.r[i+1];
+  let lon=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f;
+  const hdg=(Math.atan2((b[0]-a[0])*Math.cos(lat*rad),b[1]-a[1])/rad+360)%360;
+  if(lon>180)lon-=360;
+  return{lon,lat,hdg,left:s.len*(1-p),p};
+}
+const pn=k=>PORTS[k]?PORTS[k].n:k;
+function fmt(tz,dateObj){return new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false,timeZone:tz}).format(dateObj)}
+
+/* ================= THEME (light/dark/auto-by-ship-time) ================= */
+let themeMode="auto"; // auto | light | dark
+function applyTheme(){
+  const root=document.documentElement;
+  let dark;
+  if(themeMode==="light")dark=false;
+  else if(themeMode==="dark")dark=true;
+  else{
+    // auto: use selected ship's local time (6pm-6am => dark)
+    const st=state(SHIPS[sel]);
+    const off=Math.round(st.lon/15*2)/2;
+    const shipT=new Date(Date.now()+off*3600000);
+    const h=shipT.getUTCHours()+shipT.getUTCMinutes()/60;
+    dark=(h>=18||h<6);
+  }
+  root.setAttribute("data-theme",dark?"dark":"light");
+}
+document.getElementById("themeBtn").onclick=function(){
+  themeMode=themeMode==="auto"?"light":themeMode==="light"?"dark":"auto";
+  this.textContent=themeMode==="auto"?"🌗":themeMode==="light"?"☀️":"🌙";
+  msg("Theme: "+(themeMode==="auto"?"Auto (ship time)":themeMode==="light"?"Light":"Dark"));
+  applyTheme();draw();
+};
+
+/* ================= VIEW: flat | globe ================= */
+let viewMode="flat"; // flat | globe
+document.getElementById("viewBtn").onclick=function(){
+  viewMode=viewMode==="flat"?"globe":"flat";
+  this.textContent=viewMode==="flat"?"🌐":"🗺️";
+  msg(viewMode==="flat"?"မျက်နှာပြင် အပြား":"မျက်နှာပြင် အလုံး");
+  draw();
+};
+
+/* ================= FOCUS MODE ================= */
+let focusMode=false;
+document.getElementById("focusBtn").onclick=function(){
+  focusMode=!focusMode;this.classList.toggle("on",focusMode);
+  msg(focusMode?"Focus: ရွေးထားတဲ့ သင်္ဘော တစ်စီးတည်း":"Focus: အားလုံး");
+  draw();
+};
+document.getElementById("mAll").onclick=()=>{focusMode=false;document.getElementById("focusBtn").classList.remove("on");document.getElementById("mAll").classList.add("on");document.getElementById("mOne").classList.remove("on");draw()};
+document.getElementById("mOne").onclick=()=>{focusMode=true;document.getElementById("focusBtn").classList.add("on");document.getElementById("mOne").classList.add("on");document.getElementById("mAll").classList.remove("on");draw()};
+
+/* ================= GPS DISTANCE ================= */
+let userLoc=null;
+function getGPS(){
+  if(!navigator.geolocation){msg("GPS မပံ့ပိုးပါ");return}
+  navigator.geolocation.getCurrentPosition(p=>{
+    userLoc={lat:p.coords.latitude,lon:p.coords.longitude};
+    msg("GPS ရပါပြီ 📍");draw();info();
+  },()=>msg("GPS မရပါ — permission စစ်ပါ"));
+}
+
+/* ================= SHIP HISTORY ================= */
+function getHist(){try{return JSON.parse(localStorage.getItem("shipHist")||"[]")}catch(e){return[]}}
+function pushHist(entry){
+  let h=getHist();h.unshift(entry);h=h.slice(0,60);
+  try{localStorage.setItem("shipHist",JSON.stringify(h))}catch(e){}
+}
+setInterval(()=>{
+  const s=SHIPS[sel],st=state(s);
+  pushHist({n:s.name,t:Date.now(),lon:+st.lon.toFixed(2),lat:+st.lat.toFixed(2),spd:+(s.speed+parseFloat((Math.sin(Date.now()/4000+sel)*0.4).toFixed(1))).toFixed(1)});
+},30000);
+
+/* ================= CANVAS ================= */
+const cv=document.getElementById("c"),ctx=cv.getContext("2d");
+let W=0,H=0,dpr=1,sc=2.2,cLon=85,cLat=18,sel=0;
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function resize(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;if(!resize.done){sc=Math.max(2,W/180);resize.done=1}draw()}
+const X=lo=>W/2+(lo-cLon)*sc,Y=la=>H/2-(la-cLat)*sc;
+
+/* globe projection */
+function globeXY(lon,lat){
+  const lam=lon*rad,phi=lat*rad;
+  const cx=W/2,cy=H/2,R=Math.min(W,H)*0.42;
+  const x=cx+R*Math.cos(phi)*Math.sin(lam-cLon*rad);
+  const y=cy-R*Math.sin(phi);
+  return{x,y,vis:Math.cos(phi)*Math.cos(lam-cLon*rad)>-0.15};
+}
+function proj(lon,lat){return viewMode==="globe"?globeXY(lon,lat):{x:X(lon),y:Y(lat),vis:true}}
+
+function drawGrid(){
+  ctx.strokeStyle=css("--grid");ctx.globalAlpha=.25;ctx.lineWidth=1;ctx.beginPath();
+  if(viewMode==="flat"){
+    for(let lo=-180;lo<=180;lo+=30){ctx.moveTo(X(lo),0);ctx.lineTo(X(lo),H)}
+    for(let la=-60;la<=80;la+=30){ctx.moveTo(0,Y(la));ctx.lineTo(W,Y(la))}
+  }else{
+    for(let lo=-180;lo<=180;lo+=30){ctx.beginPath();let started=false;
+      for(let la=-80;la<=80;la+=5){const p=globeXY(lo,la);if(!p.vis){started=false;continue}started?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);started=true}ctx.stroke()}
+    for(let la=-60;la<=80;la+=30){ctx.beginPath();let started=false;
+      for(let lo=-180;lo<=180;lo+=5){const p=globeXY(lo,la);if(!p.vis){started=false;continue}started?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);started=true}ctx.stroke()}
+  }
+  ctx.stroke();ctx.globalAlpha=1;
+}
+function drawLand(){
+  ctx.fillStyle=css("--land");
+  const r=Math.max(.7,sc*STEP*.36);
+  for(const d of dots){
+    const p=proj(d[0],d[1]);
+    if(!p.vis)continue;
+    if(p.x<-4||p.x>W+4||p.y<-4||p.y>H+4)continue;
+    ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+function drawLabels(){
+  ctx.font="10px system-ui,sans-serif";ctx.fillStyle=css("--mut");
+  const labels=[["Myanmar",96,21],["Singapore",104,1.2],["India",78,22],["China",104,35],["Australia",134,-25],["USA",-100,40],["Europe",10,50],["Africa",20,5],["S.America",-60,-15]];
+  for(const [t,lo,la] of labels){
+    const p=proj(lo,la);if(!p.vis)continue;
+    if(p.x<0||p.x>W||p.y<0||p.y>H)continue;
+    ctx.globalAlpha=.7;ctx.fillText(t,p.x-14,p.y);ctx.globalAlpha=1;
+  }
+  // port labels
+  ctx.font="bold 10px system-ui,sans-serif";ctx.fillStyle=css("--acc");
+  for(const k in PORTS){const pt=PORTS[k];
+    const p=proj(k==="NewYork"?-74:k==="Dubai"?55.2:k==="Yangon"?96.2:k==="Shanghai"?121.8:k==="Sydney"?151.3:k==="LosAngeles"?-118.3:k==="Rotterdam"?4.1:k==="Colombo"?79.8:k==="Mumbai"?72.8:103.8,
+      k==="NewYork"?40.7:k==="Dubai"?25.2:k==="Yangon"?16.8:k==="Shanghai"?31.2:k==="Sydney"?-33.9:k==="LosAngeles"?33.7:k==="Rotterdam"?52:k==="Colombo"?6.9:k==="Mumbai"?18.9:1.3);
+    if(!p.vis)continue;if(p.x<0||p.x>W||p.y<0||p.y>H)continue;
+    ctx.fillText("⚓ "+pt.n,p.x+6,p.y-6);
+  }
+}
+function drawRoute(s,i){
+  const on=i===sel;
+  if(focusMode&&!on)return;
+  const st=state(s);
+  // neon ray along route
+  ctx.save();
+  ctx.strokeStyle=css("--neon");ctx.lineWidth=on?2.5:1.2;ctx.globalAlpha=on?.9:.35;
+  ctx.shadowColor=css("--neon");ctx.shadowBlur=on?12:4;
+  ctx.setLineDash([6,10]);ctx.lineDashOffset=-(Date.now()/40)%16;
+  ctx.beginPath();let started=false;
+  for(const q of s.r){let lo=q[0];if(lo>180)lo-=360;const p=proj(lo,q[1]);if(!p.vis){started=false;continue}started?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);started=true}
+  ctx.stroke();ctx.restore();
+  // direction point: small dot ahead of ship
+  const ah=st.hdg*rad;
+  const px=st.lon+Math.sin(ah)*2.2,py=st.lat+Math.cos(ah)*2.2;
+  const dp=proj(px,py);
+  if(dp.vis){
+    ctx.fillStyle=css("--sel");ctx.beginPath();ctx.arc(dp.x,dp.y,on?4:2.5,0,7);ctx.fill();
+    ctx.strokeStyle=css("--sel");ctx.globalAlpha=.5;ctx.beginPath();ctx.moveTo(dp.x,dp.y);
+    const ep=proj(st.lon+Math.sin(ah)*5,st.lat+Math.cos(ah)*5);
+    if(ep.vis)ctx.lineTo(ep.x,ep.y);ctx.stroke();ctx.globalAlpha=1;
+  }
+  return st;
+}
+function drawShip(s,i,st){
+  const on=i===sel;
+  if(focusMode&&!on)return;
+  const p=proj(st.lon,st.lat);if(!p.vis)return;
+  s._x=p.x;s._y=p.y;
+  if(on){ctx.fillStyle=css("--sel");ctx.globalAlpha=.22;ctx.beginPath();ctx.arc(p.x,p.y,16+3*Math.sin(Date.now()/300),0,7);ctx.fill();ctx.globalAlpha=1}
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(st.hdg*rad);
+  ctx.fillStyle=on?css("--sel"):css("--ship");ctx.strokeStyle=css("--bg");ctx.lineWidth=2;
+  if(sc>=5){
+    // stop-motion style ship icon by type
+    const f=Math.floor(Date.now()/250)%2; // bobbing frame
+    ctx.translate(0,f?-1:1);
+    ctx.beginPath();
+    if(s.type==="container"){ctx.rect(-9,-4,18,8);ctx.moveTo(-4,-4);ctx.lineTo(-4,-10);ctx.lineTo(4,-10);ctx.lineTo(4,-4)}
+    else if(s.type==="tanker"){ctx.ellipse(0,0,10,5,0,0,7);ctx.moveTo(0,-5);ctx.lineTo(0,-9)}
+    else if(s.type==="cruise"){ctx.moveTo(0,-11);ctx.lineTo(9,6);ctx.lineTo(0,3);ctx.lineTo(-9,6);ctx.closePath()}
+    else{ctx.moveTo(-10,4);ctx.lineTo(10,4);ctx.lineTo(6,-5);ctx.lineTo(-6,-5);ctx.closePath()}
+    ctx.stroke();ctx.fill();
+    ctx.font="10px sans-serif";ctx.textAlign="center";ctx.fillText(typeIcon[s.type]||"▲",0,-13);
+  }else{
+    ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(6,7);ctx.lineTo(0,4);ctx.lineTo(-6,7);ctx.closePath();ctx.stroke();ctx.fill();
+  }
+  ctx.restore();
+  if(on&&sc>=5){ctx.font="11px system-ui";ctx.fillStyle=css("--ink");ctx.fillText(s.name,p.x+12,p.y-12)}
+}
+function drawGPS(st){
+  if(!userLoc)return;
+  const p=proj(userLoc.lon,userLoc.lat);if(!p.vis)return;
+  ctx.fillStyle="#22c55e";ctx.strokeStyle="#fff";ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(p.x,p.y,7,0,7);ctx.stroke();ctx.fill();
+  const sp=proj(st.lon,st.lat);
+  ctx.strokeStyle="#22c55e";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(sp.x,sp.y);ctx.stroke();ctx.setLineDash([]);
+}
+function draw(){
+  applyTheme();
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  drawGrid();drawLand();drawLabels();
+  const states=[];
+  SHIPS.forEach((s,i)=>states.push(drawRoute(s,i)));
+  SHIPS.forEach((s,i)=>drawShip(s,i,states[i]));
+  drawGPS(states[sel]);
+}
+
+/* ================= UI ================= */
+function pick(i){sel=i;const st=state(SHIPS[i]);cLon=st.lon;cLat=st.lat;sc=Math.max(sc,5);chips();info();draw()}
+let query="",onlySaved=false;
+function getSaved(){try{return JSON.parse(localStorage.getItem("savedShips")||"[]")}catch(e){return[]}}
+function isSaved(n){return getSaved().includes(n)}
+function toggleSave(){const n=SHIPS[sel].name;let a=getSaved();a=a.includes(n)?a.filter(x=>x!==n):a.concat(n);try{localStorage.setItem("savedShips",JSON.stringify(a))}catch(e){}msg(a.includes(n)?"Save လုပ်ပြီး ★":"Save ဖြုတ်ပြီး");chips();info()}
+function msg(t,ms){const m=document.getElementById("msg");m.textContent=t;m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",ms||2200)}
+function chips(){const el=document.getElementById("chips");el.innerHTML="";const q=query.trim().toLowerCase();let n=0;
+SHIPS.forEach((s,i)=>{if(onlySaved&&!isSaved(s.name))return;if(q&&!(s.name+" "+s.from+" "+pn(s.to)).toLowerCase().includes(q))return;n++;const b=document.createElement("button");b.className="chip"+(i===sel?" on":"");b.textContent=(isSaved(s.name)?"★ ":"")+s.name;b.onclick=()=>pick(i);el.appendChild(b)});
+if(!n){const b=document.createElement("span");b.className="demo";b.textContent=onlySaved&&!q?"Save လုပ်ထားတာ မရှိသေးပါ":"မတွေ့ပါ";el.appendChild(b)}}
+function info(){
+  const s=SHIPS[sel],st=state(s),now=new Date();
+  const off=Math.round(st.lon/15*2)/2,shipT=new Date(now.getTime()+off*3600000);
+  const sign=off>=0?"+":"−",oh=Math.abs(off);
+  const dt=PORTS[s.to];
+  const jit=(Math.sin(Date.now()/4000+sel)*0.4).toFixed(1);
+  const eta=st.left/s.speed;
+  let gpsHtml="";
+  if(userLoc){
+    const dnm=hav([userLoc.lon,userLoc.lat],[st.lon,st.lat]);
+    gpsHtml=`<div id="gps">📍 ကိုယ့်နေရာနဲ့ ကွာဝေးချက် — <b>${Math.round(dnm).toLocaleString()} nm</b> (${(dnm*1.852).toFixed(0)} km)</div>`;
+  }else{
+    gpsHtml=`<div id="gps"><button class="ib" onclick="getGPS()">📍 GPS နဲ့ ကွာဝေးချက် ကြည့်ရန်</button></div>`;
+  }
+  const hist=getHist().filter(h=>h.n===s.name).slice(0,8);
+  const histHtml=hist.length?`<div id="hist">${hist.map(h=>`<div class="hrow"><span>${new Date(h.t).toLocaleTimeString()}</span><span>${h.lat}°, ${h.lon}° · ${h.spd} kn</span></div>`).join("")}</div>`:"";
+  document.getElementById("card").innerHTML=
+`<div class="hd"><h2>${s.name}</h2><button onclick="toggleSave()">${isSaved(s.name)?"★":"☆"}</button><button onclick="document.getElementById('card').classList.toggle('min')">⌄</button></div>
+<div id="route">${s.from} → ${pn(s.to)} · ${typeIcon[s.type]} ${s.type}</div>
+<div class="grid">
+<div class="cell"><small>အမြန်နှုန်း</small><b>${(s.speed+parseFloat(jit)).toFixed(1)} knots</b></div>
+<div class="cell"><small>ဦးတည်ရာ</small><b>${pn(s.to)}</b></div>
+<div class="cell"><small>သင်္ဘောရှိရာ အချိန်</small><b>${fmt("UTC",shipT)}</b><em>UTC${sign}${oh}</em></div>
+<div class="cell"><small>${pn(s.to)} အချိန်</small><b>${fmt(dt.tz,now)}</b><em>ကျန်ခရီး ${Math.round(st.left).toLocaleString()} nm · ~${Math.round(eta/24)} ရက်</em></div>
+</div>${gpsHtml}${histHtml}`;
+}
+window.getGPS=getGPS;
+
+/* interaction */
+let drag=null,moved=0;
+cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);
+  if(viewMode==="globe"){cLon=((cLon-dx*0.4+540)%360)-180;cLat=Math.max(-80,Math.min(80,cLat+dy*0.4))}
+  else{cLon=Math.max(-180,Math.min(180,cLon-dx/sc));cLat=Math.max(-70,Math.min(80,cLat+dy/sc))}
+  drag={x:e.clientX,y:e.clientY};draw()});
+cv.addEventListener("pointerup",e=>{if(moved<6){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=-1,bd=900;SHIPS.forEach((s,i)=>{if(s._x==null)return;if(focusMode&&i!==sel)return;const d=(s._x-x)**2+(s._y-y)**2;if(d<bd){bd=d;best=i}});if(best>=0){sel=best;chips();info();draw()}}drag=null});
+cv.addEventListener("wheel",e=>{e.preventDefault();sc=Math.max(1.5,Math.min(14,sc*(e.deltaY<0?1.15:.87)));draw()},{passive:false});
+document.getElementById("zi").onclick=()=>{sc=Math.min(14,sc*1.4);draw()};
+document.getElementById("zo").onclick=()=>{sc=Math.max(1.5,sc/1.4);draw()};
+window.addEventListener("resize",resize);
+const APP_VERSION="2.0.0";
+document.getElementById("ver").textContent="v"+APP_VERSION;
+document.getElementById("q").addEventListener("input",e=>{query=e.target.value;chips();const q=query.trim().toLowerCase();if(q){const i=SHIPS.findIndex(s=>(s.name+" "+s.from+" "+pn(s.to)).toLowerCase().includes(q));if(i>=0){sel=i;const st=state(SHIPS[i]);cLon=st.lon;cLat=st.lat;sc=Math.max(sc,4);chips();info();draw()}}});
+document.getElementById("sv").onclick=function(){onlySaved=!onlySaved;this.classList.toggle("on",onlySaved);chips()};
+async function checkUpdate(manual){
+try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const v=await r.json();
+const nw=String(v.version)!==APP_VERSION;document.getElementById("dot").style.display=nw?"block":"none";
+if(nw){if(manual||confirm("Update အသစ် v"+v.version+" ရှိပါပြီ"+(v.notes?"\n"+v.notes:"")+"\nအခုပဲ update လုပ်မလား?"))await doUpdate()}
+else if(manual)msg("နောက်ဆုံးဗားရှင်း ဖြစ်ပါတယ် ✓")}
+catch(e){if(manual)msg("Update စစ်လို့မရပါ (internet / GitHub Pages စစ်ပါ)",3500)}}
+async function doUpdate(){msg("Update လုပ်နေပါတယ်…",4000);try{if("serviceWorker"in navigator){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}if(window.caches){for(const k of await caches.keys())await caches.delete(k)}}catch(e){}location.reload()}
+document.getElementById("up").onclick=()=>checkUpdate(true);
+try{if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+setTimeout(()=>checkUpdate(false),1500);
+chips();resize();info();
+setInterval(()=>{draw();info()},1000);
+setInterval(draw,120);
+</script>
+</body>
+</html>
