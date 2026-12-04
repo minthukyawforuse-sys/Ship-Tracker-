@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="my" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ship Tracker Pro</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #eef4fc;
+  --sea: radial-gradient(circle at 50% 45%, #f5f9ff 0%, #dce8fa 100%);
+  --land: #3b82f6;
+  --ink: #0f172a;
+  --mut: #64748b;
+  --card: rgba(255, 255, 255, 0.85);
+  --card-solid: #ffffff;
+  --acc: #2563eb;
+  --acc-grad: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  --ship: #0f172a;
+  --sel: #f97316;
+  --line: rgba(203, 213, 225, 0.65);
+  --neon: #0ea5e9;
+  --grid: rgba(148, 163, 184, 0.18);
+  --shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.12);
+}
+[data-theme="dark"] {
+  --bg: #040914;
+  --sea: radial-gradient(circle at 50% 45%, #0c1d3d 0%, #040914 100%);
+  --land: #38bdf8;
+  --ink: #f8fafc;
+  --mut: #94a3b8;
+  --card: rgba(15, 23, 42, 0.82);
+  --card-solid: #0f172a;
+  --acc: #3b82f6;
+  --acc-grad: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+  --ship: #ffffff;
+  --sel: #fb923c;
+  --line: rgba(51, 65, 85, 0.5);
+  --neon: #38bdf8;
+  --grid: rgba(56, 189, 248, 0.12);
+  --shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.5);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+body { background: var(--bg); color: var(--ink); font-family: "Inter", "Noto Sans Myanmar", system-ui, sans-serif; transition: color 0.3s ease; }
+#app { position: relative; width: 100%; height: 100%; background: var(--sea); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#top { position: absolute; left: 0; right: 0; top: 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none; z-index: 10; max-width: 600px; margin: 0 auto; }
+.glass { background: var(--card); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.bar { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+.brand { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; }
+.ver { font-size: 10px; font-weight: 600; color: var(--acc); background: rgba(59, 130, 246, 0.12); padding: 2px 7px; border-radius: 99px; }
+.icon-btn { width: 32px; height: 32px; border-radius: 99px; display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; color: var(--ink); transition: transform 0.15s; position: relative; }
+.icon-btn:active { transform: scale(0.92); }
+.icon-btn.on { background: var(--acc-grad); color: #fff; border-color: transparent; }
+.dot { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--sel); display: none; }
+.controls-row { display: flex; gap: 6px; margin-top: 8px; pointer-events: auto; }
+.search-wrap { flex: 1; position: relative; display: flex; align-items: center; }
+#q { width: 100%; height: 34px; border-radius: 99px; padding: 0 12px 0 30px; font: inherit; font-size: 12px; color: var(--ink); outline: none; }
+#q::placeholder { color: var(--mut); }
+.search-ico { position: absolute; left: 11px; font-size: 12px; color: var(--mut); pointer-events: none; }
+.seg-btn { height: 34px; padding: 0 12px; border-radius: 99px; font: inherit; font-size: 11px; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.seg-btn.on { background: var(--acc-grad); color: #fff; border-color: transparent; }
+#chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px; pointer-events: auto; scrollbar-width: none; }
+#chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; padding: 5px 11px; border-radius: 99px; font: inherit; font-size: 11px; font-weight: 500; color: var(--ink); cursor: pointer; }
+.chip.on { background: var(--acc-grad); color: #fff; border-color: transparent; font-weight: 600; }
+#zoom { position: absolute; right: 12px; top: 46%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 9; }
+#zoom button { width: 34px; height: 34px; border-radius: 12px; font-size: 18px; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+#msg { position: absolute; left: 50%; top: 125px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 99px; font-size: 11px; display: none; z-index: 20; box-shadow: var(--shadow); }
+#card { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: 24px; padding: 14px; max-width: 500px; margin: 0 auto; z-index: 10; transition: all 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), max-height 0.5s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.45s ease; max-height: 62vh; overflow-y: auto; scrollbar-width: none; }
+#card::-webkit-scrollbar { display: none; }
+#card.min { max-height: 76px; border-radius: 38px; padding: 10px 14px; overflow: hidden; box-shadow: 0 12px 32px rgba(37, 99, 235, 0.22); }
+.card-header { display: flex; align-items: center; gap: 10px; }
+.ship-thumb { width: 50px; height: 50px; border-radius: 14px; object-fit: cover; border: 1px solid var(--line); background: #1e293b; flex-shrink: 0; transition: all 0.45s ease; }
+#card.min .ship-thumb { border-radius: 50%; width: 46px; height: 46px; }
+.title-area { flex: 1; min-width: 0; }
+.title-area h2 { margin: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-sub { font-size: 11px; color: var(--mut); margin-top: 2px; display: flex; align-items: center; gap: 5px; }
+.dest-pill { display: inline-flex; align-items: center; gap: 4px; background: rgba(59, 130, 246, 0.14); color: var(--acc); font-weight: 600; padding: 2px 7px; border-radius: 99px; font-size: 10px; }
+.act-btns { display: flex; gap: 5px; }
+.act-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: rgba(148, 163, 184, 0.12); color: var(--ink); font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.chevron-ico { transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); display: inline-block; }
+#card.min .chevron-ico { transform: rotate(180deg); }
+.card-body { opacity: 1; transform: translateY(0) scale(1); transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+#card.min .card-body { opacity: 0; transform: translateY(14px) scale(0.96); pointer-events: none; }
+.voyage-box { margin-top: 10px; padding: 10px; border-radius: 14px; background: rgba(148, 163, 184, 0.07); border: 1px solid var(--line); }
+.voyage-title { font-size: 10px; font-weight: 700; color: var(--mut); margin-bottom: 8px; display: flex; justify-content: space-between; }
+.stops-track { display: flex; align-items: center; justify-content: space-between; position: relative; padding: 0 4px; }
+.stops-track::before { content: ""; position: absolute; left: 16px; right: 16px; top: 9px; height: 2px; background: var(--line); z-index: 0; }
+.stop-node { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 75px; }
+.stop-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--card-solid); border: 2px solid var(--mut); display: flex; align-items: center; justify-content: center; font-size: 9px; margin-bottom: 4px; }
+.stop-node.done .stop-dot { background: #22c55e; border-color: #22c55e; color: #fff; }
+.stop-node.active .stop-dot { background: var(--sel); border-color: var(--sel); color: #fff; box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.25); }
+.stop-node.next .stop-dot { border-color: var(--acc); color: var(--acc); }
+.stop-name { font-size: 10px; font-weight: 700; color: var(--ink); line-height: 1.15; }
+.stop-country { font-size: 9px; color: var(--mut); }
+.specs-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; padding: 8px; border-radius: 12px; background: rgba(59, 130, 246, 0.06); border: 1px solid var(--line); }
+.spec-item { text-align: center; }
+.spec-item span { display: block; font-size: 9px; color: var(--mut); }
+.spec-item strong { display: block; font-size: 11px; font-weight: 700; margin-top: 1px; color: var(--ink); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.cell { background: rgba(148, 163, 184, 0.07); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.cell small { display: block; font-size: 10px; color: var(--mut); }
+.cell b { font-size: 13px; font-weight: 700; display: block; margin-top: 1px; }
+.cell em { font-style: normal; font-size: 10px; color: var(--acc); display: block; margin-top: 1px; }
+.photo-banner { margin-top: 10px; position: relative; border-radius: 14px; overflow: hidden; height: 105px; border: 1px solid var(--line); }
+.photo-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-badge { position: absolute; bottom: 6px; left: 8px; background: rgba(15, 23, 42, 0.75); color: #fff; font-size: 10px; padding: 3px 8px; border-radius: 6px; }
+.gps-row { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--mut); padding: 6px 10px; border-radius: 10px; background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.2); }
+.gps-btn { background: none; border: none; color: var(--acc); font: inherit; font-weight: 600; font-size: 11px; cursor: pointer; padding: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+  <div id="top">
+    <div class="bar">
+      <div class="brand glass"><span>🚢 Ship Tracker</span><span class="ver" id="ver">v2.2.0</span></div>
+      <span style="flex:1"></span>
+      <button class="icon-btn glass" id="themeBtn">🌗</button>
+      <button class="icon-btn glass" id="viewBtn">🗺️</button>
+      <button class="icon-btn glass" id="sv">★</button>
+      <button class="icon-btn glass" id="up">⟳<i class="dot" id="dot"></i></button>
+    </div>
+    <div class="controls-row">
+      <div class="search-wrap"><span class="search-ico">🔍</span><input id="q" class="glass" type="search" placeholder="သင်္ဘော / ဆိပ်ကမ်း ရှာရန်..." autocomplete="off"></div>
+      <button class="seg-btn glass on" id="mAll">အားလုံး</button>
+      <button class="seg-btn glass" id="mOne">တစ်စီးတည်း</button>
+    </div>
+    <div id="chips"></div>
+  </div>
+  <div id="msg"></div>
+  <div id="zoom"><button class="glass" id="zi">+</button><button class="glass" id="zo">−</button></div>
+  <div id="card" class="glass"></div>
+</div>
+<script>
+const LAND=[[[-168,66],[-140,70],[-95,72],[-80,68],[-62,58],[-55,50],[-67,44],[-76,35],[-81,26],[-97,26],[-97,18],[-88,16],[-83,10],[-78,8],[-86,12],[-105,20],[-117,32],[-124,40],[-124,48],[-135,58],[-150,60],[-165,60]],[[-78,8],[-62,10],[-50,0],[-35,-6],[-40,-22],[-58,-38],[-66,-55],[-74,-50],[-72,-30],[-80,-5]],[[-17,21],[-10,35],[10,37],[32,31],[43,12],[51,12],[40,-5],[40,-15],[33,-27],[20,-35],[12,-18],[9,4],[-8,4],[-17,14]],[[-10,36],[-9,43],[-2,48],[5,52],[8,58],[5,62],[15,69],[30,71],[60,70],[100,78],[140,72],[180,68],[180,62],[160,58],[142,52],[135,43],[127,38],[122,40],[121,31],[110,20],[106,10],[100,13],[104,1],[98,8],[94,17],[88,22],[80,15],[77,8],[72,20],[67,25],[57,26],[50,30],[48,30],[44,36],[36,36],[27,37],[26,41],[22,37],[20,40],[14,45],[18,40],[12,42],[8,44],[3,43],[-2,37]],[[35,30],[43,13],[53,16],[59,22],[56,26],[50,28],[44,31]],[[114,-22],[122,-18],[131,-12],[137,-12],[142,-11],[146,-19],[153,-27],[150,-37],[140,-38],[131,-31],[115,-34]],[[95,5],[98,4],[106,-5],[102,-4]],[[109,1],[117,7],[119,1],[116,-4],[110,-3]],[[130,32],[135,34],[140,36],[142,42],[140,40],[135,35]],[[-55,60],[-45,60],[-20,70],[-20,82],[-60,82],[-70,77]],[[-5,50],[1,51],[-2,57],[-5,58]],[[44,-25],[50,-15],[47,-13],[43,-22]]];
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+const STEP=2.0,dots=[];for(let lo=-180;lo<=180;lo+=STEP)for(let la=-70;la<=84;la+=STEP)for(const p of LAND)if(inPoly(lo,la,p)){dots.push([lo,la]);break}
+const PORTS={Singapore:{tz:"Asia/Singapore",n:"Singapore",lon:103.8,lat:1.3},LosAngeles:{tz:"America/Los_Angeles",n:"Los Angeles",lon:-118.3,lat:33.7},Colombo:{tz:"Asia/Colombo",n:"Colombo",lon:79.8,lat:6.9},Mumbai:{tz:"Asia/Kolkata",n:"Mumbai",lon:72.8,lat:18.9},Rotterdam:{tz:"Europe/Amsterdam",n:"Rotterdam",lon:4.1,lat:52.0},Yangon:{tz:"Asia/Yangon",n:"Yangon",lon:96.2,lat:16.8},Shanghai:{tz:"Asia/Shanghai",n:"Shanghai",lon:121.8,lat:31.2},Sydney:{tz:"Australia/Sydney",n:"Sydney",lon:151.3,lat:-33.9},NewYork:{tz:"America/New_York",n:"New York",lon:-74.0,lat:40.7},Dubai:{tz:"Asia/Dubai",n:"Dubai",lon:55.2,lat:25.2}};
+const typeIcon={container:"▣",tanker:"◉",bulk:"▤",cruise:"✦"},typeLabel={container:"Container Ship",tanker:"Oil/Chemical Tanker",bulk:"Bulk Carrier",cruise:"Luxury Cruise"};
+const SHIPS=[
+{name:"MV Ayeyar Star",from:"Yangon",to:"Singapore",speed:14.2,p0:0.35,rate:0.0022,type:"container",built:"2018",length:"210 m",beam:"30 m",tonnage:"32,500 GT",flag:"🇲🇲 Myanmar",photo:"https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=600&q=80",stops:[{port:"Yangon",country:"🇲🇲 Myanmar",lon:96.2,lat:16.7,status:"done"},{port:"Phuket",country:"🇹🇭 Thailand",lon:98.4,lat:7.9,status:"done"},{port:"Port Klang",country:"🇲🇾 Malaysia",lon:101.3,lat:3.0,status:"active"},{port:"Singapore",country:"🇸🇬 Singapore",lon:103.8,lat:1.2,status:"next"}],r:[[96.2,16.7],[96,14],[98.4,7.9],[101.3,3.0],[103.8,1.2]]},
+{name:"Pacific Voyager",from:"Shanghai",to:"LosAngeles",speed:18.5,p0:0.48,rate:0.0018,type:"container",built:"2021",length:"366 m",beam:"51 m",tonnage:"152,000 GT",flag:"🇵🇦 Panama",photo:"https://images.unsplash.com/photo-1605745341112-85968b19335b?auto=format&fit=crop&w=600&q=80",stops:[{port:"Shanghai",country:"🇨🇳 China",lon:121.8,lat:31.0,status:"done"},{port:"Busan",country:"🇰🇷 S. Korea",lon:129.0,lat:35.1,status:"done"},{port:"Yokohama",country:"🇯🇵 Japan",lon:139.6,lat:35.4,status:"active"},{port:"Los Angeles",country:"🇺🇸 USA",lon:-118.3,lat:33.7,status:"next"}],r:[[121.8,31],[129.0,35.1],[139.6,35.4],[170,42],[205,42],[241.7,33.7]]},
+{name:"Nordic Carrier",from:"Rotterdam",to:"Colombo",speed:16.8,p0:0.55,rate:0.0016,type:"tanker",built:"2019",length:"274 m",beam:"48 m",tonnage:"81,400 GT",flag:"🇳🇴 Norway",photo:"https://images.unsplash.com/photo-1559297434-fae8a1916a79?auto=format&fit=crop&w=600&q=80",stops:[{port:"Rotterdam",country:"🇳🇱 Netherlands",lon:4.1,lat:52.0,status:"done"},{port:"Suez Canal",country:"🇪🇬 Egypt",lon:32.3,lat:31.3,status:"done"},{port:"Jeddah",country:"🇸🇦 S. Arabia",lon:39.1,lat:21.5,status:"active"},{port:"Colombo",country:"🇱🇰 Sri Lanka",lon:79.8,lat:6.9,status:"next"}],r:[[4.1,52],[-3,49.5],[-9.5,43.5],[-9.5,37],[-6,35.9],[10,37.5],[25,34.5],[32.3,31.3],[39.1,21.5],[43.3,12.7],[52,13],[65,10],[79.8,6.9]]},
+{name:"Southern Cross",from:"Sydney",to:"Singapore",speed:15.1,p0:0.42,rate:0.0020,type:"cruise",built:"2022",length:"315 m",beam:"38 m",tonnage:"135,500 GT",flag:"🇧🇸 Bahamas",photo:"https://images.unsplash.com/photo-1548574505-5e239809ee19?auto=format&fit=crop&w=600&q=80",stops:[{port:"Sydney",country:"🇦🇺 Australia",lon:151.3,lat:-33.9,status:"done"},{port:"Darwin",country:"🇦🇺 Australia",lon:130.8,lat:-12.4,status:"done"},{port:"Jakarta",country:"🇮🇩 Indonesia",lon:106.8,lat:-6.1,status:"active"},{port:"Singapore",country:"🇸🇬 Singapore",lon:103.8,lat:1.2,status:"next"}],r:[[151.3,-33.9],[154,-28],[150,-15],[143,-10.5],[130.8,-12.4],[118,-8.5],[106.8,-6.1],[104,-1],[103.8,1.2]]},
+{name:"Atlantic Pearl",from:"NewYork",to:"Rotterdam",speed:19.3,p0:0.62,rate:0.0019,type:"bulk",built:"2016",length:"292 m",beam:"45 m",tonnage:"93,200 GT",flag:"🇱🇷 Liberia",photo:"https://images.unsplash.com/photo-1518527989017-5baca7a58d3c?auto=format&fit=crop&w=600&q=80",stops:[{port:"New York",country:"🇺🇸 USA",lon:-74.0,lat:40.5,status:"done"},{port:"Halifax",country:"🇨🇦 Canada",lon:-63.5,lat:44.6,status:"done"},{port:"Southampton",country:"🇬🇧 UK",lon:-1.4,lat:50.9,status:"active"},{port:"Rotterdam",country:"🇳🇱 Netherlands",lon:4.1,lat:52.0,status:"next"}],r:[[-74,40.5],[-63.5,44.6],[-40,47],[-15,49.5],[-1.4,50.9],[4.1,52]]},
+{name:"Gulf Trader",from:"Dubai",to:"Mumbai",speed:13.4,p0:0.45,rate:0.0025,type:"tanker",built:"2020",length:"249 m",beam:"44 m",tonnage:"62,800 GT",flag:"🇸🇬 Singapore",photo:"https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=600&q=80",stops:[{port:"Dubai",country:"🇦🇪 UAE",lon:55.0,lat:25.2,status:"done"},{port:"Muscat",country:"🇴🇲 Oman",lon:58.5,lat:23.6,status:"done"},{port:"Karachi",country:"🇵🇰 Pakistan",lon:67.0,lat:24.8,status:"active"},{port:"Mumbai",country:"🇮🇳 India",lon:72.8,lat:18.9,status:"next"}],r:[[55,25.2],[58.5,23.6],[67.0,24.8],[72.8,18.9]]}
+];
+const rad=Math.PI/180;
+function hav(a,b){const dl=(b[0]-a[0])*rad,dp=(b[1]-a[1])*rad,x=Math.sin(dp/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dl/2)**2;return 3440.065*2*Math.asin(Math.sqrt(x))}
+for(const s of SHIPS){s.seg=[];s.len=0;for(let i=1;i<s.r.length;i++){const d=hav(s.r[i-1],s.r[i]);s.seg.push(d);s.len+=d}}
+const T0=Date.now();
+function state(s){const t=(Date.now()-T0)/1000;let p=(s.p0+t*s.rate)%1,d=p*s.len,i=0;while(i<s.seg.length-1&&d>s.seg[i]){d-=s.seg[i];i++}const f=Math.min(1,d/s.seg[i]),a=s.r[i],b=s.r[i+1];let lon=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f;const hdg=(Math.atan2((b[0]-a[0])*Math.cos(lat*rad),b[1]-a[1])/rad+360)%360;if(lon>180)lon-=360;return{lon,lat,hdg,left:s.len*(1-p),p,segIdx:i}}
+const pn=k=>PORTS[k]?PORTS[k].n:k;
+function fmt(tz,d){return new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:tz}).format(d)}
+let themeMode="auto";
+function applyTheme(){const r=document.documentElement;let dark;if(themeMode==="light")dark=false;else if(themeMode==="dark")dark=true;else{const st=state(SHIPS[sel]),off=Math.round(st.lon/15*2)/2,shipT=new Date(Date.now()+off*3600000),h=shipT.getUTCHours()+shipT.getUTCMinutes()/60;dark=(h>=18||h<6)}r.setAttribute("data-theme",dark?"dark":"light")}
+document.getElementById("themeBtn").onclick=function(){themeMode=themeMode==="auto"?"light":themeMode==="light"?"dark":"auto";this.textContent=themeMode==="auto"?"🌗":themeMode==="light"?"☀️":"🌙";applyTheme()};
+let viewMode="globe";
+document.getElementById("viewBtn").onclick=function(){viewMode=viewMode==="flat"?"globe":"flat";this.textContent=viewMode==="flat"?"🌐":"🗺️"};
+let focusMode=false;
+document.getElementById("mAll").onclick=()=>{focusMode=false;document.getElementById("mAll").classList.add("on");document.getElementById("mOne").classList.remove("on")};
+document.getElementById("mOne").onclick=()=>{focusMode=true;document.getElementById("mOne").classList.add("on");document.getElementById("mAll").classList.remove("on")};
+let userLoc=null;function getGPS(){if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{userLoc={lat:p.coords.latitude,lon:p.coords.longitude};info()})}window.getGPS=getGPS;
+const cv=document.getElementById("c"),ctx=cv.getContext("2d");let W=0,H=0,dpr=1,sc=2.6,cLon=98,cLat=10,sel=0;
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function resize(){dpr=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;if(!resize.done){sc=Math.max(2.2,W/160);resize.done=1}}
+const X=lo=>W/2+(lo-cLon)*sc,Y=la=>H/2-(la-cLat)*sc;
+function globeXY(lon,lat){const lam=lon*rad,phi=lat*rad,lam0=cLon*rad,phi0=cLat*rad,dLam=lam-lam0,sinPhi=Math.sin(phi),cosPhi=Math.cos(phi),sinPhi0=Math.sin(phi0),cosPhi0=Math.cos(phi0),cosDLam=Math.cos(dLam),sinDLam=Math.sin(dLam),cosC=sinPhi0*sinPhi+cosPhi0*cosPhi*cosDLam,cx=W/2,cy=H*0.44,R=Math.min(W,H)*0.34*(sc/2.5);return{x:cx+R*cosPhi*sinDLam,y:cy-R*(cosPhi0*sinPhi-sinPhi0*cosPhi*cosDLam),vis:cosC>-0.05}}
+function proj(lon,lat){return viewMode==="globe"?globeXY(lon,lat):{x:X(lon),y:Y(lat),vis:true}}
+function drawGlobeBase(){if(viewMode!=="globe")return;const cx=W/2,cy=H*0.44,R=Math.min(W,H)*0.34*(sc/2.5);ctx.save();ctx.fillStyle=document.documentElement.getAttribute("data-theme")==="dark"?"#09162e":"#dbeafe";ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.fill();ctx.strokeStyle=css("--line");ctx.lineWidth=1.5;ctx.stroke();ctx.restore()}
+function drawGrid(){ctx.strokeStyle=css("--grid");ctx.lineWidth=1;if(viewMode==="flat"){ctx.beginPath();for(let lo=-180;lo<=180;lo+=30){ctx.moveTo(X(lo),0);ctx.lineTo(X(lo),H)}for(let la=-60;la<=80;la+=30){ctx.moveTo(0,Y(la));ctx.lineTo(W,Y(la))}ctx.stroke()}else{for(let lo=-180;lo<=180;lo+=30){ctx.beginPath();let s=false;for(let la=-90;la<=90;la+=6){const p=globeXY(lo,la);if(!p.vis){s=false;continue}s?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);s=true}ctx.stroke()}for(let la=-60;la<=60;la+=30){ctx.beginPath();let s=false;for(let lo=-180;lo<=180;lo+=6){const p=globeXY(lo,la);if(!p.vis){s=false;continue}s?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);s=true}ctx.stroke()}}}
+function drawLand(){ctx.fillStyle=css("--land");const r=Math.max(1.1,sc*STEP*0.34);for(const d of dots){const p=proj(d[0],d[1]);if(!p.vis||p.x<-5||p.x>W+5||p.y<-5||p.y>H+5)continue;ctx.globalAlpha=0.85;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
+function drawLabels(){ctx.font="600 9px Inter,sans-serif";ctx.fillStyle=css("--acc");for(const k in PORTS){const pt=PORTS[k],p=proj(pt.lon,pt.lat);if(!p.vis||p.x<0||p.x>W||p.y<0||p.y>H)continue;ctx.beginPath();ctx.arc(p.x,p.y,2,0,Math.PI*2);ctx.fill();ctx.fillText(pt.n,p.x+5,p.y+3)}}
+function drawRoute(s,i){const on=i===sel;if(focusMode&&!on)return state(s);const st=state(s);ctx.save();ctx.strokeStyle=on?"#22c55e":css("--neon");ctx.lineWidth=on?3.2:1.2;ctx.globalAlpha=on?0.95:0.28;ctx.beginPath();let started=false;for(let idx=0;idx<=st.segIdx;idx++){let lo=s.r[idx][0];if(lo>180)lo-=360;const p=proj(lo,s.r[idx][1]);if(!p.vis){started=false;continue}started?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);started=true}const curP=proj(st.lon,st.lat);if(curP.vis&&started)ctx.lineTo(curP.x,curP.y);ctx.stroke();ctx.restore();ctx.save();ctx.strokeStyle=on?css("--sel"):css("--neon");ctx.lineWidth=on?2.6:1.1;ctx.globalAlpha=on?0.95:0.32;ctx.setLineDash([6,6]);ctx.lineDashOffset=-(Date.now()/35)%12;ctx.beginPath();started=false;if(curP.vis){ctx.moveTo(curP.x,curP.y);started=true}for(let idx=st.segIdx+1;idx<s.r.length;idx++){let lo=s.r[idx][0];if(lo>180)lo-=360;const p=proj(lo,s.r[idx][1]);if(!p.vis){started=false;continue}started?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);started=true}ctx.stroke();ctx.restore();if(on&&s.stops){s.stops.forEach((stop,idx)=>{const sp=proj(stop.lon,stop.lat);if(!sp.vis)return;const isDest=idx===s.stops.length-1,isOrigin=idx===0;ctx.save();ctx.fillStyle=isDest?css("--sel"):(isOrigin?"#22c55e":css("--acc"));ctx.strokeStyle=css("--card-solid");ctx.lineWidth=2;ctx.beginPath();ctx.arc(sp.x,sp.y,isDest||isOrigin?5:3.8,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.font="700 10px Inter,sans-serif";const tw=ctx.measureText(stop.port).width;ctx.fillStyle=document.documentElement.getAttribute("data-theme")==="dark"?"rgba(15,23,42,0.82)":"rgba(255,255,255,0.88)";ctx.beginPath();ctx.roundRect(sp.x+7,sp.y-9,tw+10,16,6);ctx.fill();ctx.fillStyle=isDest?css("--sel"):css("--ink");ctx.fillText(stop.port,sp.x+12,sp.y+2);ctx.restore()})}return st}
+function drawShip(s,i,st){const on=i===sel;if(focusMode&&!on)return;const p=proj(st.lon,st.lat);if(!p.vis)return;s._x=p.x;s._y=p.y;const pulse=(Math.sin(Date.now()/320)+1)/2;if(on){ctx.fillStyle=css("--sel");ctx.globalAlpha=0.25*(1-pulse*0.4);ctx.beginPath();ctx.arc(p.x,p.y,12+pulse*8,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}ctx.save();ctx.translate(p.x,p.y);ctx.rotate(st.hdg*rad);ctx.fillStyle=on?css("--sel"):css("--ship");ctx.strokeStyle=css("--card-solid");ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,7);ctx.lineTo(0,3.5);ctx.lineTo(-7,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();if(on){ctx.font="700 11px Inter,sans-serif";ctx.fillStyle=css("--ink");ctx.fillText("🚢 "+s.name+" → "+pn(s.to),p.x+12,p.y-10)}}
+function drawGPS(st){if(!userLoc)return;const p=proj(userLoc.lon,userLoc.lat);if(!p.vis)return;ctx.fillStyle="#22c55e";ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,5.5,0,Math.PI*2);ctx.fill();ctx.stroke();const sp=proj(st.lon,st.lat);if(sp.vis){ctx.strokeStyle="#22c55e";ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(sp.x,sp.y);ctx.stroke();ctx.setLineDash([])}}
+function draw(){applyTheme();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);drawGlobeBase();drawGrid();drawLand();drawLabels();const states=[];SHIPS.forEach((s,i)=>states.push(drawRoute(s,i)));SHIPS.forEach((s,i)=>drawShip(s,i,states[i]));drawGPS(states[sel]);requestAnimationFrame(draw)}
+function pick(i){sel=i;const st=state(SHIPS[i]);cLon=st.lon;cLat=st.lat;chips();info()}
+let query="",onlySaved=false;
+function getSaved(){try{return JSON.parse(localStorage.getItem("savedShips")||"[]")}catch(e){return[]}}
+function isSaved(n){return getSaved().includes(n)}
+function toggleSave(){const n=SHIPS[sel].name;let a=getSaved();a=a.includes(n)?a.filter(x=>x!==n):a.concat(n);try{localStorage.setItem("savedShips",JSON.stringify(a))}catch(e){}chips();info()}window.toggleSave=toggleSave;
+function chips(){const el=document.getElementById("chips");el.innerHTML="";const q=query.trim().toLowerCase();SHIPS.forEach((s,i)=>{if(onlySaved&&!isSaved(s.name))return;if(q&&!(s.name+" "+s.from+" "+pn(s.to)).toLowerCase().includes(q))return;const b=document.createElement("button");b.className="chip glass"+(i===sel?" on":"");b.textContent=(isSaved(s.name)?"★ ":"")+s.name;b.onclick=()=>pick(i);el.appendChild(b)})}
+function info(){const s=SHIPS[sel],st=state(s),now=new Date(),off=Math.round(st.lon/15*2)/2,shipT=new Date(now.getTime()+off*3600000),sign=off>=0?"+":"−",oh=Math.abs(off),dt=PORTS[s.to],etaHours=st.left/s.speed;let gpsHtml=userLoc?'<div class="gps-row"><span>📍 သင့်တည်နေရာနှင့် အကွာအဝေး</span><b>'+Math.round(hav([userLoc.lon,userLoc.lat],[st.lon,st.lat])).toLocaleString()+' nm</b></div>':'<div class="gps-row"><span>📍 ကိုယ့်နေရာနှင့် အကွာအဝေး တိုင်းတာရန်</span><button class="gps-btn" onclick="getGPS()">GPS ဖွင့်ရန် →</button></div>';const fallbackImg="https://placehold.co/600x300/1e3a8a/ffffff?text="+encodeURIComponent(s.name),destStop=s.stops[s.stops.length-1];const stopsHtml=s.stops.map((stItem,idx)=>{const isLast=idx===s.stops.length-1,cls=isLast?"next":stItem.status,icon=isLast?"🎯":(stItem.status==="done"?"✓":"⚓");return'<div class="stop-node '+cls+'"><div class="stop-dot">'+icon+'</div><div class="stop-name">'+stItem.port+'</div><div class="stop-country">'+stItem.country+'</div></div>'}).join("");document.getElementById("card").innerHTML='<div class="card-header"><img class="ship-thumb" src="'+s.photo+'" onerror="this.src=\\''+fallbackImg+'\\'"><div class="title-area"><h2>'+s.name+'</h2><div class="route-sub"><span class="dest-pill">🎯 ဦးတည်ရာ: '+destStop.port+' ('+destStop.country+')</span></div></div><div class="act-btns"><button class="act-btn" onclick="toggleSave()">'+(isSaved(s.name)?"★":"☆")+'</button><button class="act-btn" onclick="document.getElementById(\\'card\\').classList.toggle(\\'min\\')"><span class="chevron-ico">⌄</span></button></div></div><div class="card-body"><div class="voyage-box"><div class="voyage-title"><span>🧭 ဖြတ်သန်းခဲ့သော နိုင်ငံ/ဆိပ်ကမ်းများ နှင့် ဦးတည်ရာ</span><span style="color:var(--acc)">'+Math.round(st.p*100)+'% ခရီးပြီးစီး</span></div><div class="stops-track">'+stopsHtml+'</div></div><div class="photo-banner"><img src="'+s.photo+'" onerror="this.src=\\''+fallbackImg+'\\'"><span class="photo-badge">'+typeIcon[s.type]+' '+typeLabel[s.type]+' · '+s.flag+'</span></div><div class="specs-bar"><div class="spec-item"><span>တည်ဆောက်နှစ်</span><strong>'+s.built+'</strong></div><div class="spec-item"><span>အရှည်</span><strong>'+s.length+'</strong></div><div class="spec-item"><span>အကျယ်</span><strong>'+s.beam+'</strong></div><div class="spec-item"><span>တန်ချိန်</span><strong>'+s.tonnage+'</strong></div></div><div class="grid"><div class="cell"><small>အမြန်နှုန်း</small><b>'+s.speed.toFixed(1)+' knots</b><em>'+(s.speed*1.852).toFixed(1)+' km/h</em></div><div class="cell"><small>ကျန်ခရီး / ခန့်မှန်းချိန်</small><b>'+Math.round(st.left).toLocaleString()+' nm</b><em>~'+Math.max(1,Math.round(etaHours/24))+' ရက်</em></div><div class="cell"><small>သင်္ဘောရှိရာ အချိန်</small><b>'+fmt("UTC",shipT)+'</b><em>UTC'+sign+oh+'</em></div><div class="cell"><small>'+pn(s.to)+' အချိန်</small><b>'+fmt(dt.tz,now)+'</b><em>'+st.lat.toFixed(2)+'°, '+st.lon.toFixed(2)+'°</em></div></div>'+gpsHtml+'</div>'}
+let drag=null,moved=0;cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId)});cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved+=Math.abs(dx)+Math.abs(dy);if(viewMode==="globe"){cLon=((cLon-dx*0.45+540)%360)-180;cLat=((cLat+dy*0.45+540)%360)-180}else{cLon=Math.max(-180,Math.min(180,cLon-dx/sc));cLat=Math.max(-75,Math.min(82,cLat+dy/sc))}drag={x:e.clientX,y:e.clientY}});cv.addEventListener("pointerup",e=>{if(moved<6){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=-1,bd=900;SHIPS.forEach((s,i)=>{if(s._x==null||(focusMode&&i!==sel))return;const d=(s._x-x)**2+(s._y-y)**2;if(d<bd){bd=d;best=i}});if(best>=0){sel=best;chips();info()}}drag=null});
+cv.addEventListener("wheel",e=>{e.preventDefault();sc=Math.max(1.4,Math.min(12,sc*(e.deltaY<0?1.15:0.87)))},{passive:false});
+document.getElementById("zi").onclick=()=>{sc=Math.min(12,sc*1.35)};document.getElementById("zo").onclick=()=>{sc=Math.max(1.4,sc/1.35)};window.addEventListener("resize",resize);
+document.getElementById("q").addEventListener("input",e=>{query=e.target.value;chips()});document.getElementById("sv").onclick=function(){onlySaved=!onlySaved;this.classList.toggle("on",onlySaved);chips()};
+try{if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+chips();resize();info();requestAnimationFrame(draw);setInterval(info,1000);
