@@ -1,0 +1,19 @@
+{
+  "name": "Ship Tracker Pro",
+  "short_name": "ShipTracker",
+  "description": "Real-time 360° Globe & Map Ship Tracking PWA",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040914",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
